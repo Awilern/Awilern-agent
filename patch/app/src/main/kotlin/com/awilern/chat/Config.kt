@@ -78,6 +78,22 @@ object Config {
         get() = pick(BuildConfig.DSH_SCOPE, str("dsh_scope"), "openid profile")
 
     /**
+     * DSH 登录入口是否显示。
+     *
+     * 默认 false —— 因为 DeepSeek Harness 目前没有公开的 OAuth 授权端点，
+     * 登录链路虽然实现完整（PKCE + state 校验 + 加密持久化），但没有真实
+     * 授权页可打开，放出来用户只会看到「点了没反应」。
+     *
+     * 拿到真实端点之后要启用登录，改两处：
+     *   1. app_config.xml 填 dsh_authorize_url / dsh_token_url / dsh_client_id
+     *   2. 把下面的返回值改成 true（或加个 buildConfig 开关）
+     *
+     * 代码不用动，登录模块（auth/ 目录）一直是完整的。
+     */
+    val dshLoginEnabled: Boolean
+        get() = false
+
+    /**
      * 回调模式：
      *   true  → 回调里直接带 access_token，不做换码请求（中转页方案）
      *   false → 标准 OAuth2，用 code 去 dshTokenUrl 换（自建服务）

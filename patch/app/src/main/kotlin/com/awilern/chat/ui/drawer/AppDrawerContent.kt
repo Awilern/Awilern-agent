@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.awilern.chat.Config
 import com.awilern.chat.auth.DshAuthState
 import com.awilern.chat.data.chat.Conversation
 
@@ -97,7 +98,18 @@ fun AppDrawerContent(
         Column(modifier = Modifier.fillMaxSize().padding(vertical = 8.dp)) {
 
             // ── 顶部账号卡 ──
-            AccountCard(authState = authState, onClick = onOpenAccount)
+            //
+            // ⚠️ 当前【隐藏】。原因：DSH 至今没有公开的 OAuth 授权端点
+            //    （deepseek.com/harness 只有下载入口，api.deepseek.com 只认 API Key），
+            //    所以 app_config.xml 里的 dsh_authorize_url 还是占位地址，
+            //    点进去会打开一个不存在的页面，用户只会以为「登录坏了」。
+            //
+            //    登录代码本身是完整的（auth/ 目录，含 PKCE、state 校验、加密持久化），
+            //    一行都没删。等有了真实端点，把下面的开关改成 true 即可启用，
+            //    不需要改任何其他逻辑。
+            if (Config.dshLoginEnabled) {
+                AccountCard(authState = authState, onClick = onOpenAccount)
+            }
 
             Spacer(Modifier.height(8.dp))
 
