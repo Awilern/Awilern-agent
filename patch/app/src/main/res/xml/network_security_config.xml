@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ============================================================================
+  network_security_config.xml —— 明文传输白名单
+  ============================================================================
+  为什么需要它：
+  很多本地推理服务（Ollama、LM Studio、vLLM、one-api 自建中转）跑在
+  http:// 上。Android 9 以后默认禁止明文 HTTP，不配这个文件就会连接失败，
+  报 "Cleartext HTTP traffic not permitted"。
+
+  策略：
+    - 明文只对「本机 / 局域网私有地址」开放，公网域名仍然强制 HTTPS。
+    - 这样既能连 http://192.168.1.10:11434，又不会把公网流量降级。
+
+  如果你确实要连一个公网 http 服务（不推荐），
+  在下面 domain-config 里加一条 <domain includeSubdomains="true">你的域名</domain>。
+
+  ⚠️ 安全提示：明文 HTTP 的 API Key 会以明文在网络上传输，
+     同一局域网内可被嗅探。只在自己信任的网络里用。
+  ============================================================================
+-->
+<network-security-config>
+
+    <!-- 默认：强制 HTTPS，且只信任系统证书 -->
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+
+    <!-- 例外：本地与局域网地址允许明文 -->
+    <domain-config cleartextTrafficPermitted="true">
+        <!-- 本机回环 -->
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+        <!-- Android 模拟器访问宿主机 -->
+        <domain includeSubdomains="false">10.0.2.2</domain>
+        <!-- 常见局域网网段（按需增删） -->
+        <domain includeSubdomains="true">192.168.0.0</domain>
+        <domain includeSubdomains="true">192.168.1.0</domain>
+        <domain includeSubdomains="true">10.0.0.0</domain>
+    </domain-config>
+
+</network-security-config>

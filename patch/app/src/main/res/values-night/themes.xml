@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ============================================================================
+  夜间模式主题（交付物 ⑤）
+  ============================================================================
+  values-night 目录下的同名资源会在系统暗色模式时自动生效。
+  ============================================================================
+-->
+<resources xmlns:tools="http://schemas.android.com/tools">
+
+    <style name="Theme.Awilern" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/bg_dark</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <!-- 暗色下状态栏图标要变白 -->
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:enforceNavigationBarContrast" tools:targetApi="q">false</item>
+    </style>
+
+</resources>

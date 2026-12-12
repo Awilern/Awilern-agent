@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ============================================================================
+  AndroidManifest.xml —— 完整可替换版本（交付物 ④）
+  ============================================================================
+  这是改造后的完整清单文件，apply-patch.sh 会整份覆盖底座的同名文件。
+
+  与底座原版的区别：
+    ✗ 删掉 Firebase 相关配置
+    ✗ 删掉 Hilt 的 Application 声明
+    ✓ 主 Activity 改 singleTask（深链回调必需）
+    ✓ 新增自定义 Scheme 回调（默认可用）
+    ✓ 新增 App Link 回调（可选，需自建域名）
+    ✓ 关闭备份 + 网络安全配置
+  ============================================================================
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+         权限
+         :::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: -->
+    <!-- 调用 OpenAI 兼容接口，必需 -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 用于在网络断开时给出友好提示，而非直接抛异常 -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <application
+        android:name=".App"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Awilern"
+        android:usesCleartextTraffic="false">
+
+        <activity
+            android:name=".ui.MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:theme="@style/Theme.Awilern"
+            android:windowSoftInputMode="adjustResize">
+
+            <!-- ============================================================
+                 (a) 启动器
+                 ============================================================ -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- ============================================================
+                 (b) 自定义 Scheme —— 默认方案
+                 ============================================================
+                 URL 格式：dshagent://auth/callback?code=...&state=...
+
+                 选 dshagent 而不选 dsh 的原因：
+                   避免与将来可能出现的官方 App 抢注同一 scheme。
+
+                 ⚠️ 安全边界（务必理解）：
+                   自定义 Scheme 无法识别调用方，任何 App 都能构造同样的 URL
+                   拉起你。所以它不构成安全边界。
+                   真正的防线是 OAuth state（App 生成的 32 位随机串），
+                   伪造方猜不到，App 校验不过就会拒绝。
+                 ============================================================ -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="auth"
+                    android:path="/callback"
+                    android:scheme="dshagent" />
+            </intent-filter>
+
+            <!-- ============================================================
+                 (c) App Link —— 可选
+                 ============================================================
+                 用前必须：
+                   1. 把 example.com 换成你的域名
+                   2. 在该域名部署 /.well-known/assetlinks.json
+                   3. autoVerify 改成 "true"
+                   4. app_config.xml 的 dsh_redirect_uri 改成
+                      https://你的域名/app/auth/callback
+
+                 没配就保持现状：https 链接不会进 App，
+                 但 dshagent:// 回调仍然正常工作，登录不受影响。
+                 ============================================================ -->
+            <intent-filter android:autoVerify="false">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="example.com"
+                    android:pathPrefix="/app/auth"
+                    android:scheme="https" />
+            </intent-filter>
+
+        </activity>
+
+    </application>
+
+</manifest>

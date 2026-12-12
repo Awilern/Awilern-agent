@@ -1,0 +1,177 @@
+// ============================================================================
+// app/build.gradle.kts —— 可整块替换的构建配置（交付物 ⑤）
+// ============================================================================
+// 用法：底座工程的 app/build.gradle 整体替换成本文件内容，文件名改成 .kts。
+//       （原文件是 Groovy 语法，新版用 Kotlin DSL，两者不能混。）
+//
+// 这份配置做了哪些事，为什么这么做：
+//   1. 拆掉 Firebase / google-services —— 底座把对话存第三方云库，本 App 必须全本地
+//   2. 拆掉 Hilt / KAPT           —— 注解处理器在 Kotlin 2.x 上迁移成本高，改用
+//                                    手写的 AppGraph 做依赖注入，零编译器插件
+//   3. 升级 Compose 到 BOM 管理   —— 底座写死 compilerExtensionVersion 1.2.0，
+//                                    Kotlin 2.0 之后这个属性已被移除，必须删
+//   4. 加 buildConfig 字段        —— 编译期注入，避免密钥/端点出现在资源里
+// ============================================================================
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
+    // Kotlin 2.0+ 的 Compose 编译器是独立插件，不再是 kotlinCompilerExtensionVersion
+    alias(libs.plugins.kotlin.compose)
+    // 序列化：给 @Serializable 用，不需要 kapt/ksp
+    alias(libs.plugins.kotlin.serialization)
+}
+
+android {
+    namespace = "com.awilern.chat"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "com.awilern.chat"
+        minSdk = 24
+        targetSdk = 35
+        versionCode = 1
+        versionName = "1.0.0"
+
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        vectorDrawables { useSupportLibrary = true }
+
+        // --------------------------------------------------------------------
+        // 编译期常量。读取入口是 com/awilern/chat/Config.kt
+        // --------------------------------------------------------------------
+        // ⚠️ 安全提示：
+        //   这里的值会以明文写在 APK 里，`unzip -p app.apk classes.dex | strings`
+        //   就能看到。所以【绝对不要】把 API Key 写在这里，只放非敏感的端点。
+        //   用户自己的 API Key 走运行时输入 + Keystore 加密存储。
+        // --------------------------------------------------------------------
+        buildConfigField("String", "DSH_AUTHORIZE_URL", "\"\"")   // 留空则读 app_config.xml
+        buildConfigField("String", "DSH_TOKEN_URL", "\"\"")
+        buildConfigField("String", "DSH_CLIENT_ID", "\"\"")
+        buildConfigField("String", "DSH_REDIRECT_URI", "\"\"")
+        buildConfigField("String", "DSH_SCOPE", "\"\"")
+        buildConfigField("boolean", "DSH_DIRECT_TOKEN", "true")
+    }
+
+    // ------------------------------------------------------------------------
+    // 签名：单机自用，自签名即可，不需要上架
+    // 生成命令（一次性）：
+    //   keytool -genkeypair -v -keystore awilern.jks -alias awilern \
+    //     -keyalg RSA -keysize 2048 -validity 10000 -storepass <密码>
+    // 把 awilern.jks 放工程根目录，密码写 gradle.properties（并加进 .gitignore）
+    //
+    // ⚠️ 顺序很重要：Kotlin DSL 是按书写顺序求值的，
+    //    所以 signingConfigs 必须写在 buildTypes 之前，
+    //    否则 buildTypes 里 getByName("release") 会报
+    //    "SigningConfig with name 'release' not found"。
+    // ------------------------------------------------------------------------
+    signingConfigs {
+        create("release") {
+            // keystore 不存在时不报错，只是打不出 release 包（debug 仍可编）
+            val ksFile = rootProject.file("awilern.jks")
+            if (ksFile.exists()) {
+                storeFile = ksFile
+                storePassword = (project.findProperty("AWILERN_STORE_PASSWORD") as String?) ?: ""
+                keyAlias = (project.findProperty("AWILERN_KEY_ALIAS") as String?) ?: "awilern"
+                keyPassword = (project.findProperty("AWILERN_KEY_PASSWORD") as String?) ?: ""
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            isMinifyEnabled = false
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+            // 调试日志开关（Logx.enabled 读它）
+            buildConfigField("boolean", "VERBOSE_LOG", "true")
+        }
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
+            // ⚠️ 发布构建必须关掉详细日志，否则请求头/URL 可能进 logcat
+            buildConfigField("boolean", "VERBOSE_LOG", "false")
+            // keystore 存在才绑定签名；否则 release 用 debug 签名也能装（仅本地自测）
+            signingConfig = signingConfigs.getByName("release")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    packaging {
+        resources {
+            excludes += listOf(
+                "/META-INF/{AL2.0,LGPL2.1}",
+                "/META-INF/DEPENDENCIES",
+                "/META-INF/LICENSE*",
+                "/META-INF/NOTICE*",
+            )
+        }
+    }
+
+    // 单测用 JVM，不需要跑 Android 设备
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
+}
+
+dependencies {
+    // ---- AndroidX 基础 ----
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.appcompat)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+
+    // ---- Compose（版本由 BOM 统一管理）----
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.ui.graphics)
+    implementation(libs.androidx.compose.ui.tooling.preview)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.material.icons.extended)
+    debugImplementation(libs.androidx.compose.ui.tooling)
+
+    // ---- 导航 ----
+    implementation(libs.androidx.navigation.compose)
+
+    // ---- 数据 ----
+    // DataStore：偏好存储。轻量、无注解处理器，比 Room 省事
+    implementation(libs.androidx.datastore.preferences)
+    // 序列化：会话/提示词/账号模型
+    implementation(libs.kotlinx.serialization.json)
+
+    // ---- 网络 ----
+    implementation(libs.okhttp)
+    // 流式读取靠 okio source，okhttp 已自带，无需单独声明
+
+    // ---- 登录 ----
+    // Custom Tabs：比 WebView 安全（共享浏览器 Cookie、地址栏可见、可防钓鱼）
+    implementation(libs.androidx.browser)
+
+    // ---- 协程 ----
+    implementation(libs.kotlinx.coroutines.android)
+
+    // ---- 测试 ----
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+    androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.espresso.core)
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+}

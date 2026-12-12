@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ============================================================================
+  backup_rules.xml（Android 11 及以下）—— 备份排除规则
+  ============================================================================
+  为什么必须配：
+  API Key、DSH 登录令牌都是敏感数据。如果被系统自动备份带走，
+  换机/恢复时可能落到别人手里，或者被 adb backup 导出。
+
+  双保险：
+    1. AndroidManifest 里 allowBackup="false"（第一道）
+    2. 本文件与 data_extraction_rules.xml 显式排除凭证目录（第二道，防某些 ROM 忽略 allowBackup）
+
+  排除的文件：
+    - shared_prefs/   DataStore 的 Preferences 落盘位置（含加密后的密文）
+    - files/chat/     聊天记录（含隐私内容）
+    - files/prompts  提示词模板（可能含个人设定）
+    - no_backup/      本 App 专门放密钥的目录，本来就不备份，这里再声明一次
+  ============================================================================
+-->
+<full-backup-content>
+
+    <!-- 完整备份（云备份）排除项 -->
+    <exclude domain="sharedpref" path="." />
+    <exclude domain="file" path="datastore/" />
+    <exclude domain="file" path="chat/" />
+    <exclude domain="file" path="prompts/" />
+    <exclude domain="database" path="." />
+    <exclude domain="external" path="." />
+
+</full-backup-content>

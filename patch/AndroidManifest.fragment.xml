@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ============================================================================
+  AndroidManifest 片段（交付物 ④）
+  ============================================================================
+  用法：打开底座工程 app/src/main/AndroidManifest.xml，把本文件内容合并进去。
+  不要整份替换——底座原有的权限声明要保留，只替换 <application> 里对应部分。
+
+  本片段提供：
+    1. 主 Activity 的 launchMode=singleTask（深链回调必需，否则会新开实例）
+    2. 三类 intent-filter：启动器 / 自定义 Scheme / App Link
+    3. 备份与明文传输的安全开关
+
+  重点：launchMode 必须是 singleTask 或 singleTop。
+        只有 singleTask 才能保证浏览器回调时复用已有实例、走 onNewIntent，
+        不会在后台再堆一个 Activity。
+  ============================================================================
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+         1. 权限
+         :::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: -->
+    <!-- 聊天必须联网 -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 用来判断是否有网络，给出「请检查网络」的友好提示 -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <application
+        android:name=".App"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Awilern">
+
+        <!-- ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+             2. 主 Activity —— 三类入口都指向它
+             :::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: -->
+        <activity
+            android:name=".ui.MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:theme="@style/Theme.Awilern"
+            android:windowSoftInputMode="adjustResize">
+
+            <!-- (a) 启动器入口 -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- ============================================================
+                 (b) 自定义 Scheme —— 默认方案，零配置，装完即用
+                 ============================================================
+                 回调地址：dshagent://auth/callback
+                 注意 scheme 用 "dshagent" 而不是 "dsh"，避免和官方 App 冲突。
+
+                 ⚠️ 安全提示：自定义 Scheme 无法验证调用方身份，
+                    任何 App 都能用同样的 URL 拉起你。
+                    真正的防线是 OAuth 的 state 随机校验（见 DshAuthManager），
+                    而不是这个 Scheme 本身。
+                 ============================================================ -->
+            <intent-filter android:autoVerify="false">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="auth"
+                    android:path="/callback"
+                    android:scheme="dshagent" />
+            </intent-filter>
+
+            <!-- ============================================================
+                 (c) App Link —— 可选方案，点击 https 链接直接进 App
+                 ============================================================
+                 启用条件（缺一不可）：
+                   1. 你拥有一个域名，例如 example.com
+                   2. 在该域名根目录部署 /.well-known/assetlinks.json（模板见下）
+                   3. 把下面两处 example.com 换成你的域名
+                   4. 把 redirect_uri 从 dshagent://auth/callback 改成
+                      https://example.com/app/auth/callback（改 Config.kt）
+
+                 assetlinks.json 模板：
+                 [{
+                   "relation": ["delegate_permission/common.handle_all_urls"],
+                   "target": {
+                     "namespace": "android_app",
+                     "package_name": "com.awilern.chat",
+                     "sha256_cert_fingerprints": ["<你的签名指纹>"]
+                   }
+                 }]
+
+                 取签名指纹：
+                   keytool -list -v -keystore awilern.jks -alias awilern \
+                     | grep SHA256
+                 注意 debug 和 release 签名指纹不同，两个都加上最省事。
+
+                 验证：
+                   adb shell pm verify-app-links --re-verify com.awilern.chat
+                   adb shell pm get-app-links com.awilern.chat
+
+                 没配好之前保持 autoVerify="false"，否则系统会判定校验失败，
+                 https 链接不会进 App（但仍能用 dshagent:// 回调）。
+                 ============================================================ -->
+            <intent-filter android:autoVerify="false">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="example.com"
+                    android:pathPrefix="/app/auth"
+                    android:scheme="https" />
+            </intent-filter>
+
+        </activity>
+
+    </application>
+
+</manifest>

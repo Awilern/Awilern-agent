@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ============================================================================
+  data_extraction_rules.xml（Android 12+）—— 备份与设备迁移排除规则
+  ============================================================================
+  Android 12 起用这个文件取代 backup_rules.xml，两者都要提供，
+  否则在旧系统上不生效、在新系统上会给出 lint 警告。
+
+  两个场景都要排除：
+    cloud-backup       云备份（Google 备份、各家 ROM 的云同步）
+    device-transfer    设备到设备迁移（换机助手、数据线迁移）
+
+  ⚠️ 剩余风险：本规则防的是「正常渠道」的备份。
+     已 root 的设备可以直接读 /data/data/com.awilern.chat/ 下的文件。
+     加密只能保证「拿到文件也解不开」，前提是密钥还在系统 Keystore 里
+     且没有被一起搬走（Keystore 密钥不可导出，这正是用它的原因）。
+  ============================================================================
+-->
+<data-extraction-rules>
+
+    <cloud-backup>
+        <!-- 凭证与隐私数据一律不进云 -->
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="file" path="datastore/" />
+        <exclude domain="file" path="chat/" />
+        <exclude domain="file" path="prompts/" />
+        <exclude domain="database" path="." />
+        <exclude domain="external" path="." />
+    </cloud-backup>
+
+    <device-transfer>
+        <!-- 换机迁移同样排除，避免令牌被搬到新设备 -->
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="file" path="datastore/" />
+        <exclude domain="file" path="chat/" />
+        <exclude domain="file" path="prompts/" />
+        <exclude domain="database" path="." />
+        <exclude domain="external" path="." />
+    </device-transfer>
+
+</data-extraction-rules>

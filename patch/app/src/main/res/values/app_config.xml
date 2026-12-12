@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ============================================================================
+  app_config.xml —— 全部「需要你自己填」的配置，集中在这一个文件（交付物 ③④）
+  ============================================================================
+  改完这个文件就够，不用去翻 Kotlin 源码。
+  对应的读取代码在 com/awilern/chat/Config.kt。
+
+  修改后必须重新编译（资源变更不进热重载）。
+  ============================================================================
+-->
+<resources>
+
+    <!-- ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+         DSH 登录
+         ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+         现状说明（重要）：
+         经查证，DeepSeek Harness（DSH）目前【不存在】公开的账号 OAuth 服务。
+         官方页面 deepseek.com/harness 只有下载与文档入口，
+         api.deepseek.com 只接受 API Key，官方文档也没有任何 OAuth / device_code。
+         因此这里默认指向本项目自带的静态中转页（见 docs/dsh-auth-relay/）。
+
+         三种用法：
+           A. 用自带中转页（默认，最快跑通）
+              1. 把 docs/dsh-auth-relay/index.html 部署到任意静态托管
+                 （GitHub Pages / Vercel / Cloudflare Pages 都行，纯静态无需后端）
+              2. 把下面 dsh_authorize_url 改成部署后的地址
+              3. dsh_direct_token = true（中转页直接把 token 塞进回调）
+
+           B. 你自建了授权服务（有 code 换 token 的接口）
+              1. 填 dsh_authorize_url 与 dsh_token_url
+              2. dsh_direct_token = false
+              3. 自己的服务端要校验 code_challenge（S256）
+
+           C. 将来 DSH 出了官方端点
+              只改这里三个值，App 代码一行都不用动。
+         :::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: -->
+
+    <!-- 授权页地址。浏览器会打开这个 URL -->
+    <string name="dsh_authorize_url" translatable="false">https://example.github.io/dsh-auth-relay/index.html</string>
+
+    <!-- 用 code 换 token 的接口。dsh_direct_token=true 时可留空 -->
+    <string name="dsh_token_url" translatable="false"></string>
+
+    <!-- 客户端标识。中转页方案下随便填，但要和授权页看到的一致 -->
+    <string name="dsh_client_id" translatable="false">awilern-android</string>
+
+    <!-- 回调地址，必须与 AndroidManifest 里的 data 完全一致 -->
+    <string name="dsh_redirect_uri" translatable="false">dshagent://auth/callback</string>
+
+    <!-- 申请的权限范围 -->
+    <string name="dsh_scope" translatable="false">openid profile</string>
+
+    <!--
+      true  = 回调里直接带 access_token（中转页 / 自建简易服务）
+      false = 标准 OAuth2 授权码 + PKCE，用 code 去 dsh_token_url 换 token
+    -->
+    <bool name="dsh_direct_token">true</bool>
+
+
+    <!-- ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+         社群板块
+         :::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: -->
+
+    <!-- QQ 群号。只填数字，展示时会自动加「群号：」前缀 -->
+    <string name="community_qq_group" translatable="false">123456789</string>
+
+    <!-- TG 群组完整链接。必须以 https://t.me/ 开头 -->
+    <string name="community_tg_url" translatable="false">https://t.me/your_group</string>
+
+
+    <!-- ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+         打赏板块
+         :::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: -->
+
+    <string name="donate_title" translatable="false">支持开发</string>
+
+    <string name="donate_description" translatable="false">如果这个 App 对你有帮助，欢迎扫码支持。
+你的每一份心意，都会变成下一个版本的更新动力。
+（本 App 完全免费、无广告、数据只存在你手机本地）</string>
+
+    <!-- 收款码图片的资源名（不带扩展名）。把 donate_qr.png 放进 res/drawable/ 即可 -->
+    <string name="donate_qr_res" translatable="false">donate_qr</string>
+
+
+    <!-- ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+         默认会话参数（用户可在设置页改）
+         :::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: -->
+
+    <string name="default_base_url" translatable="false">https://api.openai.com/v1</string>
+    <string name="default_model" translatable="false">gpt-4o-mini</string>
+
+</resources>

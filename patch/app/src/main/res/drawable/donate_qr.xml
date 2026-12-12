@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ============================================================================
+  donate_qr.xml —— 收款码占位图（矢量，交付物 ③）
+  ============================================================================
+  用途：打赏页在没有真实收款码时显示的占位图。
+
+  换成自己的收款码：
+    1. 把真实的收款码图片（png/jpg）放到 app/src/main/res/drawable/ 下，
+       命名为 donate_qr.png（或 .jpg）；
+    2. Android 会优先选同名 png，本 xml 自动被忽略，代码一行都不用改。
+    3. 也可以保持 xml 名字，改 res/values/app_config.xml 里的 donate_qr_res
+       指向另一个资源名。
+
+  设计说明（为什么长这样）：
+  - 必须白底 + 深色模块：二维码识别依赖对比度，暗色主题下也不能变暗，
+    所以这里把底色硬编码为白色，DonateScreen 里卡片底色同样强制白色。
+  - 画了三个定位角（左上/右上/左下）+ 中间模块网格：这是二维码最典型的
+    视觉特征，用户一眼就能认出「这是扫码用的」，不会误以为是加载失败的图。
+  - 安卓的 VectorDrawable 不支持 <text> 元素，所以「收款码」三个字
+    由 DonateScreen 在图片上层用 Compose 文本绘制，二者叠起来才是完整效果。
+  ============================================================================
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 白底：保证在任何主题下二维码都有足够对比度 -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M0,0h108v108h-108z" />
+
+    <!-- 外边框：浅灰细线，表示「这是一块图片区域」 -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M4,4h100v100h-100z"
+        android:strokeColor="#FFE0E0E0"
+        android:strokeWidth="1.5" />
+
+    <!-- ── 定位角 1：左上 ── -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M12,12h22v22h-22z"
+        android:strokeColor="#FF2B2B2B"
+        android:strokeWidth="3.5" />
+    <path
+        android:fillColor="#FF2B2B2B"
+        android:pathData="M19,19h8v8h-8z" />
+
+    <!-- ── 定位角 2：右上 ── -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M74,12h22v22h-22z"
+        android:strokeColor="#FF2B2B2B"
+        android:strokeWidth="3.5" />
+    <path
+        android:fillColor="#FF2B2B2B"
+        android:pathData="M81,19h8v8h-8z" />
+
+    <!-- ── 定位角 3：左下 ── -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M12,74h22v22h-22z"
+        android:strokeColor="#FF2B2B2B"
+        android:strokeWidth="3.5" />
+    <path
+        android:fillColor="#FF2B2B2B"
+        android:pathData="M19,81h8v8h-8z" />
+
+    <!-- ── 中间的数据模块（伪随机排布，只是视觉占位，扫不出内容）── -->
+    <path
+        android:fillColor="#FF2B2B2B"
+        android:pathData="M40,14h6v6h-6z M50,14h6v6h-6z M62,20h6v6h-6z M40,24h6v6h-6z M54,28h6v6h-6z M64,32h6v6h-6z M44,34h6v6h-6z M40,44h6v6h-6z M50,40h6v6h-6z M58,46h6v6h-6z M68,44h6v6h-6z M44,52h6v6h-6z M54,54h6v6h-6z M64,52h6v6h-6z M40,62h6v6h-6z M50,66h6v6h-6z M60,62h6v6h-6z M70,58h6v6h-6z M74,40h6v6h-6z M86,40h6v6h-6z M92,48h6v6h-6z M82,52h6v6h-6z M90,58h6v6h-6z M76,64h6v6h-6z M86,68h6v6h-6z M92,76h6v6h-6z M82,80h6v6h-6z M72,86h6v6h-6z M84,90h6v6h-6z M94,86h6v6h-6z M62,78h6v6h-6z M40,88h6v6h-6z M52,86h6v6h-6z" />
+
+    <!-- ── 底部说明条底色：给上层 Compose 文本留出干净的区域 ── -->
+    <path
+        android:fillColor="#FFF6F6F6"
+        android:pathData="M34,70h44v14h-44z" />
+
+</vector>

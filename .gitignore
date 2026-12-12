@@ -1,0 +1,22 @@
+# 签名与密码
+*.jks
+*.keystore
+*.p12
+keystore.properties
+secrets.properties
+local.properties
+
+# 构建产物
+*.apk
+*.aab
+build/
+.gradle/
+captures/
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+
+# 日志
+*.log

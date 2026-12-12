@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DSH 授权登录</title>
+<!--
+  ============================================================================
+  DSH 授权中转页（单文件，纯静态，无需后端）
+  ============================================================================
+  为什么需要这个页面：
+
+  经查证，DeepSeek Harness 目前没有公开的账号 OAuth 服务
+  （deepseek.com/harness 只有下载入口，api.deepseek.com 只认 API Key）。
+  要让「点登录 → 浏览器授权 → 回调 App」这条链路真的跑通，
+  最省事且完全可控的做法就是自己托管一个静态授权页。
+
+  它做什么：
+    1. 接收 App 传来的 client_id / state / code_challenge / redirect_uri
+    2. 让用户在页面上填写要绑定的凭证（API Key 或自建服务的 token）
+    3. 生成一次性 code，302 跳回 App 的 redirect_uri
+
+  它不做什么（很重要）：
+    - 不存任何数据（纯前端，没有后端，刷新即清空）
+    - 不校验 PKCE 的 code_challenge
+      → 因为它是「直发 token」模式，不经过 token 端点，也就没有换码环节。
+      → 安全性由 state 保证：攻击者不知道 App 生成的随机 state，
+        就伪造不出能通过校验的回调。
+    - ⚠️ 因此：本页面只适合「个人自用 / 小范围分发」。
+      如果要给不特定用户用，请换成真正的后端 OAuth 服务。
+
+  部署（三选一，都只要拖一个文件）：
+    A. GitHub Pages：新建仓库 → 上传本文件为 index.html → Settings → Pages →
+       Deploy from branch → main / root → 等 1 分钟
+    B. Vercel：vercel.com → New Project → 拖文件夹 → 部署
+    C. Cloudflare Pages：同上
+  部署后把得到的 https 地址填进 app_config.xml 的 dsh_authorize_url。
+  ============================================================================
+-->
+<style>
+  :root{
+    --bg:#ffffff; --fg:#1a1a1a; --muted:#6b6b6b; --line:#e5e5e5;
+    --accent:#10a37f; --accent-press:#0d8a6c; --danger:#d93f3f;
+    --card:#f7f7f8; --radius:14px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#1a1a1a; --fg:#ececec; --muted:#9a9a9a; --line:#333;
+           --card:#242424; }
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--fg);
+    font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",
+    "Hiragino Sans GB","Microsoft YaHei",sans-serif}
+  .wrap{max-width:440px;margin:0 auto;padding:32px 20px 48px}
+  .logo{width:56px;height:56px;border-radius:var(--radius);background:var(--accent);
+    display:flex;align-items:center;justify-content:center;color:#fff;
+    font-size:26px;font-weight:700;margin-bottom:20px}
+  h1{font-size:22px;margin:0 0 8px;font-weight:650;letter-spacing:-.01em}
+  .sub{color:var(--muted);font-size:14px;margin:0 0 28px}
+  .card{background:var(--card);border-radius:var(--radius);padding:16px;
+    margin-bottom:16px;border:1px solid var(--line)}
+  .card h2{font-size:13px;text-transform:uppercase;letter-spacing:.04em;
+    color:var(--muted);margin:0 0 10px;font-weight:600}
+  label{display:block;font-size:13px;color:var(--muted);margin:0 0 6px}
+  input,textarea{width:100%;padding:11px 13px;font-size:16px;border-radius:10px;
+    border:1px solid var(--line);background:var(--bg);color:var(--fg);
+    font-family:inherit;outline:none}
+  input:focus,textarea:focus{border-color:var(--accent)}
+  textarea{resize:vertical;min-height:76px;font-family:ui-monospace,monospace;
+    font-size:13px}
+  .row{margin-bottom:14px}
+  .hint{font-size:12px;color:var(--muted);margin:6px 0 0;line-height:1.5}
+  button{width:100%;padding:14px;font-size:16px;font-weight:600;border:none;
+    border-radius:12px;background:var(--accent);color:#fff;cursor:pointer;
+    font-family:inherit;transition:background .15s}
+  button:active{background:var(--accent-press)}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  button.ghost{background:transparent;color:var(--muted);border:1px solid var(--line);
+    margin-top:10px;font-weight:500}
+  .warn{font-size:12px;color:var(--danger);margin:10px 0 0;line-height:1.5}
+  .state-box{font-family:ui-monospace,monospace;font-size:11px;color:var(--muted);
+    word-break:break-all;background:var(--card);padding:8px 10px;border-radius:8px;
+    margin-top:8px}
+  .done{text-align:center;padding:40px 0}
+  .done .tick{font-size:48px;margin-bottom:12px}
+  .hidden{display:none!important}
+  footer{margin-top:32px;font-size:11px;color:var(--muted);text-align:center;
+    line-height:1.6}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div id="view-form">
+    <div class="logo">A</div>
+    <h1>DSH 授权登录</h1>
+    <p class="sub">Awilern · 把凭证绑定到这台设备</p>
+
+    <div class="card">
+      <h2>应用信息</h2>
+      <div class="row" style="margin-bottom:0">
+        <label>客户端</label>
+        <input id="clientId" readonly>
+      </div>
+      <div class="state-box" id="stateBox"></div>
+    </div>
+
+    <div class="card">
+      <h2>绑定凭证</h2>
+      <div class="row">
+        <label for="credType">凭证类型</label>
+        <select id="credType" style="width:100%;padding:11px 13px;font-size:16px;
+          border-radius:10px;border:1px solid var(--line);background:var(--bg);
+          color:var(--fg);font-family:inherit">
+          <option value="apikey">DeepSeek API Key</option>
+          <option value="token">自建服务的访问令牌</option>
+          <option value="manual">手动填写账号信息（仅测试）</option>
+        </select>
+      </div>
+      <div class="row" id="credRow">
+        <label for="cred">凭证</label>
+        <input id="cred" type="password" autocomplete="off" spellcheck="false"
+               placeholder="sk-...">
+        <p class="hint">只用于生成本次回调，本页面不保存、不上传。</p>
+      </div>
+      <div class="row hidden" id="manualRows">
+        <label for="accName">账号名</label>
+        <input id="accName" placeholder="例如 Awilern">
+        <label for="accEmail" style="margin-top:12px">邮箱（可空）</label>
+        <input id="accEmail" placeholder="you@example.com">
+      </div>
+    </div>
+
+    <button id="btnAuth">授权并返回 App</button>
+    <button class="ghost" id="btnCancel">取消登录</button>
+    <p class="warn" id="warnBox"></p>
+  </div>
+
+  <div id="view-done" class="done hidden">
+    <div class="tick">✓</div>
+    <h1>已授权</h1>
+    <p class="sub" id="doneMsg">正在返回 App…</p>
+    <button class="ghost" id="btnBack">手动返回</button>
+  </div>
+
+  <footer>
+    本页面仅做授权转发，不收集、不存储任何数据。<br>
+    关闭页面即结束本次授权。
+  </footer>
+</div>
+
+<script>
+// ===========================================================================
+// 参数解析
+// ===========================================================================
+// App 打开本页时会带上标准 OAuth 参数：
+//   ?client_id=...&redirect_uri=dshagent://auth/callback&state=...&code_challenge=...
+// 我们用 URLSearchParams 取出来即可，无需后端。
+// ===========================================================================
+const qs = new URLSearchParams(location.search);
+
+const clientId    = qs.get('client_id')    || 'unknown';
+const redirectUri = qs.get('redirect_uri') || '';
+const state       = qs.get('state')        || '';
+const challenge   = qs.get('code_challenge') || '';
+
+document.getElementById('clientId').value = clientId;
+
+// 展示 state 前 8 位便于你肉眼核对（完整值太长，放 tooltip）
+document.getElementById('stateBox').textContent =
+  'state: ' + (state ? state.slice(0, 12) + '…' : '(缺失)') +
+  '  ·  redirect_uri: ' + (redirectUri || '(缺失)');
+
+// 防御性校验：缺关键参数就别往下走
+const fatal = (msg) => {
+  document.getElementById('warnBox').textContent = msg;
+  document.getElementById('btnAuth').disabled = true;
+};
+if (!redirectUri) {
+  fatal('缺少 redirect_uri，无法返回 App。请检查 App 内的授权地址配置。');
+} else if (!state) {
+  fatal('缺少 state 参数。为防伪造回调，缺少 state 时不允许授权。');
+}
+
+// ===========================================================================
+// 凭证类型切换
+// ===========================================================================
+const sel = document.getElementById('credType');
+const credRow = document.getElementById('credRow');
+const manualRows = document.getElementById('manualRows');
+sel.addEventListener('change', () => {
+  const v = sel.value;
+  credRow.classList.toggle('hidden', v === 'manual');
+  manualRows.classList.toggle('hidden', v !== 'manual');
+});
+
+// ===========================================================================
+// 生成一次性 code
+// ===========================================================================
+// 用 crypto.getRandomValues 生成 32 字节随机码，转 base64url。
+// 这个 code 只是一次性的「凭据载体」——本地生成、本地消费，
+// 不经过任何服务器，所以不需要服务端校验。
+// ===========================================================================
+function randomCode() {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+// URL 编码 + 拼接回调地址
+function buildCallback(params) {
+  // redirect_uri 可能是自定义 scheme（dshagent://auth/callback），
+  // 也可能带查询串，所以用 ? 或 & 区分
+  const sep = redirectUri.includes('?') ? '&' : '?';
+  const parts = Object.entries(params)
+    .filter(([, v]) => v !== undefined && v !== null && v !== '')
+    .map(([k, v]) => k + '=' + encodeURIComponent(v));
+  return redirectUri + sep + parts.join('&');
+}
+
+// ===========================================================================
+// 主流程
+// ===========================================================================
+document.getElementById('btnAuth').addEventListener('click', () => {
+  const type = sel.value;
+  const code = randomCode();
+
+  // ---- 组装要回传给 App 的参数 ----
+  // direct token 模式：直接把凭证放进 access_token，App 不做换码请求
+  // （App 侧 Config.dshDirectTokenCallback = true 时走这条）
+  const params = {
+    code,
+    state,                    // 原样回传，App 用常量时间比较校验
+    token_type: 'Bearer',
+    // 有效期 1 小时：够 App 完成首次拉取，之后过期就重新登录
+    expires_in: 3600,
+  };
+
+  if (type === 'apikey') {
+    const cred = document.getElementById('cred').value.trim();
+    if (!cred) {
+      document.getElementById('warnBox').textContent = '请填写 API Key。';
+      return;
+    }
+    // ⚠️ 这是「把 API Key 当 token 用」的简化做法。
+    // 真正的 OAuth 里这应该是一个短期 access_token，
+    // 而不是长期有效的 API Key。自用可以，对外服务不行。
+    params.access_token = cred;
+    params.account = 'DeepSeek API Key';
+  } else if (type === 'token') {
+    const cred = document.getElementById('cred').value.trim();
+    if (!cred) {
+      document.getElementById('warnBox').textContent = '请填写访问令牌。';
+      return;
+    }
+    params.access_token = cred;
+    params.account = '自建服务';
+  } else {
+    // 手动模式：不发凭证，只带回账号展示信息，用于验证回调链路是否通
+    const name = document.getElementById('accName').value.trim() || '测试账号';
+    const email = document.getElementById('accEmail').value.trim();
+    params.access_token = 'dummy-' + code.slice(0, 16);
+    params.account = name;
+    if (email) params.email = email;
+  }
+
+  // ---- 跳回 App ----
+  const target = buildCallback(params);
+
+  // 显示完成态，避免用户以为页面卡住
+  document.getElementById('view-form').classList.add('hidden');
+  document.getElementById('view-done').classList.remove('hidden');
+  document.getElementById('btnBack').onclick = () => { location.href = target; };
+
+  // 自动跳转。100ms 延迟是为了让上面的 UI 先渲染一帧
+  setTimeout(() => { location.href = target; }, 100);
+
+  // 如果 1.5 秒后页面还在（说明自定义 scheme 没被处理，
+  // 常见于系统拦截或 App 未安装），把提示改成手动重试
+  setTimeout(() => {
+    document.getElementById('doneMsg').textContent =
+      '没有自动返回？请点下面的按钮，或确认 App 已安装。';
+    document.getElementById('btnBack').classList.remove('hidden');
+  }, 1500);
+});
+
+// ===========================================================================
+// 取消登录
+// ===========================================================================
+// 按 OAuth 规范，用户拒绝时回传 error=access_denied。
+// App 收到后应回到「未登录」状态而不是报错。
+// ===========================================================================
+document.getElementById('btnCancel').addEventListener('click', () => {
+  if (!redirectUri || !state) {
+    document.getElementById('warnBox').textContent =
+      '无法返回 App（缺 redirect_uri 或 state）。请直接关闭页面。';
+    return;
+  }
+  location.href = buildCallback({
+    error: 'access_denied',
+    error_description: '用户取消了授权',
+    state,
+  });
+});
+</script>
+</body>
+</html>
