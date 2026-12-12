@@ -63,10 +63,10 @@
          :::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: -->
 
     <!-- QQ 群号。只填数字，展示时会自动加「群号：」前缀 -->
-    <string name="community_qq_group" translatable="false">123456789</string>
+    <string name="community_qq_group" translatable="false">1131689165</string>
 
     <!-- TG 群组完整链接。必须以 https://t.me/ 开头 -->
-    <string name="community_tg_url" translatable="false">https://t.me/your_group</string>
+    <string name="community_tg_url" translatable="false">https://t.me/AwilernNb</string>
 
 
     <!-- ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
